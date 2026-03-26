@@ -10,8 +10,8 @@ function PlusIcon({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      width="20"
-      height="20"
+      width="22"
+      height="22"
       viewBox="0 0 20 20"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -38,7 +38,7 @@ export function PageHeader({ onNewTask, rightExtra }: PageHeaderProps) {
               type="button"
               variant="outline"
               onClick={onNewTask}
-              className="h-9 w-9 shrink-0 rounded-full p-0 text-foreground"
+              className="h-11 w-11 shrink-0 rounded-full p-0 text-foreground"
               aria-label="Create new task"
             >
               <PlusIcon />

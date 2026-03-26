@@ -51,6 +51,9 @@ export const TaskCard = memo(function TaskCard({ task, isUpdating, onOpenTask }:
     id: task.id,
     data: { type: "task", task },
     disabled: isUpdating,
+    // Avoid the "snap back" animation when the drop triggers a render/layout update.
+    // We still allow other items to animate as needed.
+    animateLayoutChanges: ({ wasDragging }) => !wasDragging,
   });
 
   const style: CSSProperties = {

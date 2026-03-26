@@ -64,7 +64,7 @@ export function ColumnEmptyState({ status, isDropTarget }: ColumnEmptyStateProps
   return (
     <div
       className={cn(
-        "flex min-h-[168px] flex-1 flex-col items-center justify-center rounded-xl px-4 py-8 text-center transition-colors",
+        "flex min-h-[168px] flex-col items-center justify-center rounded-xl px-4 py-8 text-center transition-colors",
         "border border-dashed border-border bg-slate-50/60",
         isDropTarget && "border-accent/45 bg-accent-muted/50"
       )}

@@ -5,7 +5,7 @@ import {
   MeasuringStrategy,
   PointerSensor,
   closestCorners,
-  useDroppable,
+  pointerWithin,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -21,12 +21,10 @@ import { KanbanColumn } from "@/features/kanban/components/KanbanColumn";
 import { useKanbanDragLayout } from "@/features/kanban/hooks/useKanbanDragLayout";
 import { taskQueryKeys } from "@/features/kanban/hooks/taskQueryKeys";
 import { useMoveTask } from "@/features/kanban/hooks/useMoveTask";
-import { useDeleteTask } from "@/features/kanban/hooks/useDeleteTask";
 import type { Task, TaskStatus } from "@/features/kanban/types/task.types";
 import { TaskDetailsModal } from "./TaskDetailsModal";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button } from "@/components/ui/button";
 
 // Tutorial trigger keys:
 // - set on task creation
@@ -34,46 +32,14 @@ import { Button } from "@/components/ui/button";
 const TUTORIAL_TARGET_TASK_ID_KEY = "kandan:tutorial:targetTaskId";
 const TUTORIAL_DURATION_MS = 3000;
 const TUTORIAL_START_DELAY_MS = 650;
+const TUTORIAL_SESSION_SHOWN_KEY = "kandan:tutorial:doubleClickShown";
 
 const dropAnimation = {
-  duration: 200,
+  // Prevent the visible "snap back" before the card settles in the new column.
+  // We rely on the immediate layout update (query cache + React re-render) instead.
+  duration: 0,
   easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
 };
-
-const TRASH_DROP_ID = "kandan:trash";
-
-function TrashIcon({ className }: { className?: string }) {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden className={className}>
-      <path
-        d="M3 6h18"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M8 6V4h8v2"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M6 6l1 16h10l1-16"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M10 11v6m4-6v6"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
 
 function BoardOverlayCard({ task }: { task: Task }) {
   const shortId = task.id.replace(/-/g, "").slice(0, 6).toUpperCase();
@@ -138,11 +104,18 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
   const tutorialStartTimeoutRef = useRef<number | null>(null);
   const lastTutorialTargetIdRef = useRef<string | null>(null);
   const moveTask = useMoveTask(userId);
-  const deleteTask = useDeleteTask(userId);
-
-  const { setNodeRef: setTrashNodeRef, isOver: isTrashOver } = useDroppable({ id: TRASH_DROP_ID });
 
   const { columnLayout, getLayoutAtDrop, beginDrag, endDrag, onDragOver } = useKanbanDragLayout(tasks);
+
+  const collisionDetection = useCallback(
+    (args: Parameters<typeof closestCorners>[0]) => {
+      const pointerCollisions = pointerWithin(args);
+
+      if (pointerCollisions.length) return pointerCollisions;
+      return closestCorners(args);
+    },
+    []
+  );
 
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t] as const)), [tasks]);
   const detailsTask = detailsTaskId ? taskById.get(detailsTaskId) ?? null : null;
@@ -169,7 +142,8 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
       if (el) {
         const rect = el.getBoundingClientRect();
         setTutorialPos({
-          x: rect.left + rect.width / 2,
+          // Slightly right of center so the finger visually points at the double-click region.
+          x: rect.left + rect.width * 0.64,
           // Place pointer closer to the visual center of the task card.
           y: rect.top + rect.height * 0.56,
         });
@@ -215,6 +189,16 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
     }
 
     if (!pendingTaskId) return;
+
+    // Only show once per browser session.
+    try {
+      const alreadyShown = window.sessionStorage.getItem(TUTORIAL_SESSION_SHOWN_KEY);
+      if (alreadyShown) return;
+      // Set early so effect reruns during the start delay don't schedule duplicates.
+      window.sessionStorage.setItem(TUTORIAL_SESSION_SHOWN_KEY, "1");
+    } catch {
+      // If sessionStorage is unavailable, fall back to the existing in-page prevention.
+    }
 
     const targetTask = tasks.find((t) => t.id === pendingTaskId) ?? null;
     if (!targetTask) return;
@@ -264,7 +248,6 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
       const { active, over } = event;
       setActiveTask(null);
 
-      const layoutAtDrop = getLayoutAtDrop();
       const activeId = String(active.id);
       const task = tasksRef.current.find((t) => t.id === activeId);
 
@@ -273,15 +256,7 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
         return;
       }
 
-      if (String(over.id) === TRASH_DROP_ID) {
-        deleteTask.mutate(activeId, {
-          onSuccess: () => {
-            if (detailsTaskId === activeId) closeTaskDetails();
-          },
-        });
-        endDrag();
-        return;
-      }
+      const layoutAtDrop = getLayoutAtDrop();
 
       const newColumn = findColumnForTaskId(activeId, layoutAtDrop);
       if (!newColumn) {
@@ -308,7 +283,13 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
 
       endDrag();
     },
-    [endDrag, getLayoutAtDrop, moveTask, queryClient, userId, deleteTask, detailsTaskId, closeTaskDetails]
+    [
+      endDrag,
+      getLayoutAtDrop,
+      moveTask,
+      queryClient,
+      userId,
+    ]
   );
 
   const onDragCancel = useCallback(() => {
@@ -325,7 +306,7 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
     <>
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={collisionDetection}
         measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
@@ -335,20 +316,6 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
         <div className="space-y-8">
           <PageHeader
             onNewTask={onNewTask}
-            rightExtra={
-              <Button
-                ref={setTrashNodeRef}
-                type="button"
-                variant="ghost"
-                className={cn(
-                  "h-14 w-14 p-0 text-foreground",
-                  isTrashOver && "bg-danger/10 text-danger"
-                )}
-                aria-label="Drop to delete task"
-              >
-                <TrashIcon />
-              </Button>
-            }
           />
 
           <div

@@ -5,9 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { TaskCommentsPanel } from "@/features/kanban/components/TaskCommentsPanel";
 import { AssigneeTagPickerInput } from "@/features/kanban/components/AssigneeTagPickerInput";
 import { useUpdateTask } from "@/features/kanban/hooks/useUpdateTask";
+import { useDeleteTask } from "@/features/kanban/hooks/useDeleteTask";
 import { useAssigneeTags } from "@/features/kanban/hooks/useAssigneeTags";
 import { ensureAssigneeTag } from "@/features/kanban/api/assigneeTags";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -33,6 +36,7 @@ type TaskDetailsModalProps = {
 
 export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsModalProps) {
   const update = useUpdateTask(userId);
+  const removeTask = useDeleteTask(userId);
   const assigneeTags = useAssigneeTags(userId, open);
 
   const presetAssignees = ["Bob", "Aaron", "Nick"] as const;
@@ -44,20 +48,25 @@ export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsMod
   }, [assigneeTags.data, task?.assignee_tag_id]);
 
   const [assigneeRaw, setAssigneeRaw] = useState("");
+  const [dueDateRaw, setDueDateRaw] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
   const [ensuringAssignee, setEnsuringAssignee] = useState(false);
   const lastCommittedRawRef = useRef<string>("");
+  const lastCommittedDueRawRef = useRef<string>("");
 
   useEffect(() => {
     if (!open) return;
     const canonical = currentTagName ? `@${currentTagName}` : "";
     setAssigneeRaw(canonical);
     lastCommittedRawRef.current = canonical;
+    setDueDateRaw(task?.due_date ? format(new Date(task.due_date), "yyyy-MM-dd") : "");
+    lastCommittedDueRawRef.current = task?.due_date ? format(new Date(task.due_date), "yyyy-MM-dd") : "";
     setBanner(null);
     setEnsuringAssignee(false);
-  }, [open, task?.id, currentTagName]);
+  }, [open, task?.id, task?.due_date, currentTagName]);
 
   const saving = update.isPending || ensuringAssignee;
+  const deleting = removeTask.isPending;
 
   function normalizeRawToTagName(raw: string): string | null {
     const trimmed = raw.trim();
@@ -71,39 +80,60 @@ export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsMod
     return nextTagName ? `@${nextTagName}` : "";
   }, [assigneeRaw]);
 
-  const isDirty = nextCanonicalAssignee !== lastCommittedRawRef.current;
+  const isAssigneeDirty = nextCanonicalAssignee !== lastCommittedRawRef.current;
+  const isDueDirty = dueDateRaw !== lastCommittedDueRawRef.current;
+  const isDirty = isAssigneeDirty || isDueDirty;
 
-  async function persistAssignee(nextRaw: string) {
+  async function persistChanges() {
     if (!task) return;
     setBanner(null);
 
-    const nextTagName = normalizeRawToTagName(nextRaw);
-    const isEmpty = nextTagName == null;
-    const canonical = isEmpty ? "" : `@${nextTagName}`;
-
-    // No-op (prevents save-on-blur loops).
-    if (canonical === lastCommittedRawRef.current) return;
-
-    setEnsuringAssignee(!isEmpty);
     try {
-      const tag = isEmpty ? null : await ensureAssigneeTag(nextRaw);
-      const assignee_tag_id = tag?.id ?? null;
+      // Build only the fields that changed. `updateTask` throws if we send an empty object.
+      const updates: { due_date?: string | null; assignee_tag_id?: string | null } = {};
+
+      if (isDueDirty) {
+        const due_date = dueDateRaw
+          ? new Date(`${dueDateRaw}T12:00:00`).toISOString()
+          : null;
+        updates.due_date = due_date;
+      }
+
+      if (isAssigneeDirty) {
+        const nextTagName = normalizeRawToTagName(assigneeRaw);
+        const isEmpty = nextTagName == null;
+        const canonical = isEmpty ? "" : `@${nextTagName}`;
+
+        // No-op guard.
+        if (canonical === lastCommittedRawRef.current) return;
+
+        setEnsuringAssignee(!isEmpty);
+        const tag = isEmpty ? null : await ensureAssigneeTag(assigneeRaw);
+        updates.assignee_tag_id = tag?.id ?? null;
+      }
+
+      if (Object.keys(updates).length === 0) return;
 
       update.mutate(
-        { taskId: task.id, updates: { assignee_tag_id } },
+        { taskId: task.id, updates },
         {
           onError: (err) => {
-            const message = err instanceof Error ? err.message : "Couldn’t update assignee.";
+            const message = err instanceof Error ? err.message : "Couldn’t update task.";
             setBanner(message);
           },
           onSuccess: () => {
-            lastCommittedRawRef.current = canonical;
-            setAssigneeRaw(canonical);
+            if (isAssigneeDirty) {
+              lastCommittedRawRef.current = nextCanonicalAssignee;
+              setAssigneeRaw(nextCanonicalAssignee);
+            }
+            if (isDueDirty) {
+              lastCommittedDueRawRef.current = dueDateRaw;
+            }
           },
         }
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Couldn’t update assignee.";
+      const message = err instanceof Error ? err.message : "Couldn’t update task.";
       setBanner(message);
     } finally {
       setEnsuringAssignee(false);
@@ -112,8 +142,9 @@ export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsMod
 
   if (!task) return null;
 
-  const due = task.due_date ? new Date(task.due_date) : null;
-  const dueOverdue = task.status !== "done" && due && !isToday(due) && isPast(due);
+  // Prefer the edit-state due date (so the badge/overdue logic reflects what the user picked).
+  const dueEffective = dueDateRaw ? new Date(`${dueDateRaw}T12:00:00`) : null;
+  const dueOverdue = task.status !== "done" && dueEffective && !isToday(dueEffective) && isPast(dueEffective);
 
   return (
     <Dialog
@@ -140,18 +171,40 @@ export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsMod
               {priorityLabel[task.priority]}
             </Badge>
 
-            {due ? (
+            {dueEffective ? (
               <span
                 className={cn(
                   "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums",
                   "border-slate-200/90 bg-slate-50/80 text-foreground",
                   dueOverdue && "border-rose-200/90 bg-rose-50/90 text-rose-950"
                 )}
-                title={due.toISOString()}
+                title={dueEffective.toISOString()}
               >
-                Due {format(due, "MMM d, yyyy")}
+                Due {format(dueEffective, "MMM d, yyyy")}
               </span>
             ) : null}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h4 className="font-display text-sm font-semibold tracking-tight">Due date</h4>
+          <div className="flex items-end gap-3">
+            <div className="flex-1">
+              <Label htmlFor="edit-task-due" className="sr-only">
+                Due date
+              </Label>
+              <Input
+                id="edit-task-due"
+                type="date"
+                value={dueDateRaw}
+                onChange={(e) => {
+                  setDueDateRaw(e.target.value);
+                  setBanner(null);
+                }}
+                disabled={saving}
+                aria-invalid={false}
+              />
+            </div>
           </div>
         </section>
 
@@ -182,9 +235,32 @@ export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsMod
         <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
           <Button
             type="button"
+            variant="destructive"
+            disabled={saving || deleting}
+            onClick={() => {
+              if (deleting) return;
+              const ok = window.confirm("Delete this task?");
+              if (!ok) return;
+
+              setBanner(null);
+              removeTask.mutate(task.id, {
+                onError: (err) => {
+                  const message = err instanceof Error ? err.message : "Couldn’t delete the task.";
+                  setBanner(message);
+                },
+                onSuccess: () => {
+                  onClose();
+                },
+              });
+            }}
+          >
+            {deleting ? "Deleting…" : "Delete task"}
+          </Button>
+          <Button
+            type="button"
             variant="outline"
-            disabled={saving || !isDirty}
-            onClick={() => void persistAssignee(assigneeRaw)}
+            disabled={saving || deleting || !isDirty}
+            onClick={() => void persistChanges()}
           >
             {saving ? "Saving…" : "Save changes"}
           </Button>

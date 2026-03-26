@@ -25,13 +25,14 @@ export function KanbanColumn({
   poppedStatus,
   onOpenTask,
 }: KanbanColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: boardColumnDropId(status) });
+  // Only treat the task-list area as the drop target.
+  // This avoids columns highlighting when the pointer is in the header/padding.
+  const { setNodeRef: setDropTargetRef, isOver } = useDroppable({ id: boardColumnDropId(status) });
   const count = itemIds.length;
   const isPopped = poppedStatus === status;
 
   return (
     <Card
-      ref={setNodeRef}
       className={cn(
         "flex min-h-[min(280px,42dvh)] flex-col rounded-2xl border p-4 transition-[transform,border-color,box-shadow,background-color] duration-200",
         "min-w-[min(100%,300px)] flex-1 snap-start shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_16px_rgba(15,23,42,0.04)]",
@@ -63,7 +64,7 @@ export function KanbanColumn({
       </div>
 
       <SortableContext id={status} items={itemIds} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-1 flex-col gap-2.5">
+        <div ref={setDropTargetRef} className="flex flex-col gap-2.5">
           {count === 0 ? (
             <ColumnEmptyState status={status} isDropTarget={isOver} />
           ) : (
