@@ -1,8 +1,8 @@
-# Kandan — Kanban board (internship assessment)
+# Kanban task board (internship assessment)
 
 React + Vite + TypeScript + Supabase + TanStack Query + Tailwind + dnd-kit.
 
-## Prerequisites
+## Prereqs
 
 - Node.js 20+
 - A [Supabase](https://supabase.com) project
@@ -11,14 +11,9 @@ React + Vite + TypeScript + Supabase + TanStack Query + Tailwind + dnd-kit.
 
 1. Create a project and copy the **Project URL** and **anon public** key.
 2. **Enable anonymous sign-in:** Authentication → Providers → **Anonymous** → enable.
-3. Apply the database migration (SQL Editor → paste contents of `supabase/migrations/20250325000000_tasks_rls.sql` → Run), or use the CLI:
+3. Apply the database migration (SQL Editor → paste contents of `supabase/migrations/20250325000000_tasks_rls.sql` → Run)
 
-   ```bash
-   npx supabase link
-   npx supabase db push
-   ```
-
-4. Create `.env` in the project root:
+4. Create `.env` file in project root:
 
    ```env
    VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -32,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Guest users are signed in anonymously; Row Level Security ensures each user only sees their own tasks.
+Guest users are signed in anonymously; RLS policies ensure each user can only see their own tasks.
 
 ## Scripts
 
