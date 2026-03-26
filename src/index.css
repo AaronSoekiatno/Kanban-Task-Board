@@ -18,17 +18,17 @@
 }
 
 :root {
-  --background: #0c0d10;
-  --surface: #12141a;
-  --surface-elevated: #181b24;
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --foreground: #f4f4f5;
-  --muted: #9ca3af;
-  --accent: #7c9cff;
-  --accent-muted: rgba(124, 156, 255, 0.15);
-  --ring: #7c9cff;
-  --danger: #f87171;
+  --background: #f7f7f8;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --foreground: #0f172a;
+  --muted: #64748b;
+  --accent: #2563eb;
+  --accent-muted: rgba(37, 99, 235, 0.1);
+  --ring: #2563eb;
+  --danger: #dc2626;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -42,7 +42,7 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -59,6 +59,6 @@ body {
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(15, 23, 42, 0.35);
   backdrop-filter: blur(4px);
 }

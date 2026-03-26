@@ -3,8 +3,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog } from "@/components/ui/dialog";
-import { CreateTaskForm } from "@/features/kanban/components/CreateTaskForm";
+import { CreateTaskModal } from "@/features/kanban/components/CreateTaskModal";
 import { KanbanBoard } from "@/features/kanban/components/KanbanBoard";
 import { TaskEmptyState } from "@/features/kanban/components/TaskEmptyState";
 import { TaskErrorState } from "@/features/kanban/components/TaskErrorState";
@@ -15,14 +14,14 @@ import { useTasks } from "@/features/kanban/hooks/useTasks";
 function MissingEnv() {
   return (
     <AppShell>
-      <Card className="max-w-lg border-amber-500/30 bg-amber-500/5 p-6">
+      <Card className="max-w-lg border-amber-500/35 bg-amber-50 p-6">
         <h1 className="font-display text-xl font-semibold">Configure Supabase</h1>
         <p className="mt-2 text-sm text-muted">
-          Add <code className="rounded bg-white/5 px-1.5 py-0.5 text-foreground">VITE_SUPABASE_URL</code>{" "}
+          Add <code className="rounded bg-slate-100 px-1.5 py-0.5 text-foreground">VITE_SUPABASE_URL</code>{" "}
           and{" "}
-          <code className="rounded bg-white/5 px-1.5 py-0.5 text-foreground">VITE_SUPABASE_ANON_KEY</code>{" "}
-          to <code className="rounded bg-white/5 px-1.5 py-0.5">.env</code>. See{" "}
-          <code className="rounded bg-white/5 px-1.5 py-0.5">README.md</code> for migrations and anonymous
+          <code className="rounded bg-slate-100 px-1.5 py-0.5 text-foreground">VITE_SUPABASE_ANON_KEY</code>{" "}
+          to <code className="rounded bg-slate-100 px-1.5 py-0.5">.env</code>. See{" "}
+          <code className="rounded bg-slate-100 px-1.5 py-0.5">README.md</code> for migrations and anonymous
           auth.
         </p>
       </Card>
@@ -46,7 +45,7 @@ export function App() {
     return (
       <AppShell>
         <div className="space-y-6">
-          <div className="h-28 animate-pulse rounded-xl bg-white/[0.04]" />
+          <div className="h-28 animate-pulse rounded-xl bg-slate-200/80" />
           <TaskLoadingSkeleton />
         </div>
       </AppShell>
@@ -56,7 +55,7 @@ export function App() {
   if (auth.status === "error") {
     return (
       <AppShell>
-        <Card className="max-w-lg border-danger/40 bg-danger/5 p-6">
+        <Card className="max-w-lg border-danger/35 bg-red-50 p-6">
           <h1 className="font-display text-xl font-semibold text-danger">Session error</h1>
           <p className="mt-2 text-sm text-muted">{auth.error.message}</p>
           <p className="mt-3 text-sm text-muted">
@@ -100,19 +99,7 @@ export function App() {
         {tasksQuery.isSuccess ? <KanbanBoard userId={userIdReady} tasks={tasksQuery.data} /> : null}
       </div>
 
-      <Dialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-        title="New task"
-        description="Tasks are private to your guest session."
-      >
-        <CreateTaskForm
-          userId={userIdReady}
-          onSuccess={() => {
-            setDialogOpen(false);
-          }}
-        />
-      </Dialog>
+      <CreateTaskModal open={dialogOpen} userId={userIdReady} onClose={() => setDialogOpen(false)} />
     </AppShell>
   );
 }

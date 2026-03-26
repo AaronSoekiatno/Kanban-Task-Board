@@ -34,3 +34,37 @@ Guest users are signed in anonymously; RLS policies ensure each user can only se
 - `npm run dev` — Vite dev server
 - `npm run build` — Production build
 - `npm run lint` — ESLint
+
+## Deployment on Vercel
+
+This project is a Vite single-page app. Deploy it as a static site build.
+
+### Vercel project settings
+
+1. Framework preset: **Vite**
+2. Build command: `npm run build`
+3. Output directory: `dist`
+4. (Recommended) Node version: **20**
+
+### Environment variables (Vercel dashboard)
+
+Set these environment variables in your Vercel project:
+
+- `VITE_SUPABASE_URL` = your Supabase Project URL
+- `VITE_SUPABASE_ANON_KEY` = your Supabase anon public key
+
+Notes:
+- Do not commit `.env` to GitHub.
+- Vercel does not use your local `.env` file automatically; you must set variables in the dashboard.
+
+### Local development and deployment workflow
+
+1. Local dev:
+   - `npm install`
+   - `npm run dev`
+2. Production verification (before pushing):
+   - `npm run lint`
+   - `npm run build`
+3. Deploy:
+   - Connect your GitHub repo to Vercel
+   - Trigger a new deployment after the above checks pass

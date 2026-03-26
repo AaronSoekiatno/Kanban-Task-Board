@@ -16,9 +16,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(
           "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-[background,box-shadow,transform,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45",
           variant === "default" &&
-            "bg-accent text-[#0c0d10] shadow-[0_1px_0_rgba(255,255,255,0.12)_inset] hover:brightness-110 active:scale-[0.98]",
+            "bg-accent text-white shadow-[0_1px_0_rgba(255,255,255,0.2)_inset] hover:brightness-[1.06] active:scale-[0.98]",
           variant === "ghost" &&
-            "bg-transparent text-foreground hover:bg-white/5 active:bg-white/8",
+            "bg-transparent text-foreground hover:bg-black/[0.04] active:bg-black/[0.07]",
           variant === "outline" &&
             "border border-border-strong bg-surface hover:bg-surface-elevated text-foreground",
           variant === "destructive" && "bg-danger text-white hover:brightness-110",
