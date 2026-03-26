@@ -143,7 +143,7 @@ export function KanbanBoard({ userId, tasks, onNewTask }: KanbanBoardProps) {
         const rect = el.getBoundingClientRect();
         setTutorialPos({
           // Slightly right of center so the finger visually points at the double-click region.
-          x: rect.left + rect.width * 0.64,
+          x: rect.left + rect.width * 0.90,
           // Place pointer closer to the visual center of the task card.
           y: rect.top + rect.height * 0.56,
         });
