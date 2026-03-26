@@ -48,8 +48,21 @@ export function TaskCommentsPanel({ taskId, userId, enabled }: TaskCommentsPanel
           setContent("");
         },
         onError: (err) => {
-          const message = err instanceof Error ? err.message : "Couldn’t post the comment.";
-          setBanner({ type: "error", message });
+          // Supabase errors are not always `instanceof Error`, so surface what we can.
+          if (err instanceof Error) {
+            setBanner({ type: "error", message: err.message });
+            return;
+          }
+
+          const maybeMessage =
+            err && typeof err === "object" && "message" in err
+              ? String((err as { message?: unknown }).message ?? "")
+              : "";
+
+          setBanner({
+            type: "error",
+            message: maybeMessage || String(err) || "Couldn’t post the comment.",
+          });
         },
       }
     );
@@ -74,12 +87,6 @@ export function TaskCommentsPanel({ taskId, userId, enabled }: TaskCommentsPanel
               <Skeleton className="h-16" />
               <Skeleton className="h-20" />
             </div>
-          ) : null}
-
-          {commentsQuery.isError ? (
-            <p className="text-sm text-danger" role="alert">
-              Couldn’t load comments.
-            </p>
           ) : null}
 
           {commentsQuery.isSuccess && commentsQuery.data.length === 0 && !commentsQuery.isLoading ? (

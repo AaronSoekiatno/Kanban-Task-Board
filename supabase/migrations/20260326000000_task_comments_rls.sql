@@ -1,6 +1,3 @@
--- Task comments: table + RLS
--- Scopes comments to the authenticated user by verifying ownership of the parent task.
-
 CREATE TABLE public.task_comments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   task_id uuid NOT NULL REFERENCES public.tasks (id) ON DELETE CASCADE,
