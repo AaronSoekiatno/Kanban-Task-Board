@@ -66,6 +66,7 @@ export const TaskCard = memo(function TaskCard({ task, isUpdating, onOpenTask }:
     <Card
       ref={setNodeRef}
       style={style}
+      data-task-id={task.id}
       {...listeners}
       {...attributes}
       onDoubleClick={(e) => {

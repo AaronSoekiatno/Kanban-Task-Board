@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CreateTaskModal } from "@/features/kanban/components/CreateTaskModal";
 import { KanbanBoard } from "@/features/kanban/components/KanbanBoard";
-import { TaskEmptyState } from "@/features/kanban/components/TaskEmptyState";
 import { TaskErrorState } from "@/features/kanban/components/TaskErrorState";
 import { TaskLoadingSkeleton } from "@/features/kanban/components/TaskLoadingSkeleton";
 import { useEnsureGuestSession } from "@/features/kanban/hooks/useEnsureGuestSession";
@@ -79,8 +77,6 @@ export function App() {
   return (
     <AppShell>
       <div className="space-y-8">
-        <PageHeader onNewTask={() => setDialogOpen(true)} />
-
         {tasksQuery.isLoading ? <TaskLoadingSkeleton /> : null}
 
         {tasksQuery.isError ? (
@@ -94,9 +90,9 @@ export function App() {
           />
         ) : null}
 
-        {tasksQuery.isSuccess && tasksQuery.data.length === 0 ? <TaskEmptyState /> : null}
-
-        {tasksQuery.isSuccess ? <KanbanBoard userId={userIdReady} tasks={tasksQuery.data} /> : null}
+        {tasksQuery.isSuccess ? (
+          <KanbanBoard userId={userIdReady} tasks={tasksQuery.data} onNewTask={() => setDialogOpen(true)} />
+        ) : null}
       </div>
 
       <CreateTaskModal open={dialogOpen} userId={userIdReady} onClose={() => setDialogOpen(false)} />

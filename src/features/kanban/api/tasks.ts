@@ -31,6 +31,7 @@ function toInsertRow(userId: string, input: CreateTaskPayload): TaskInsert {
     priority: input.priority ?? "normal",
     due_date: input.due_date ?? null,
     status: input.status ?? "todo",
+    assignee_tag_id: input.assignee_tag_id ?? null,
   };
 }
 

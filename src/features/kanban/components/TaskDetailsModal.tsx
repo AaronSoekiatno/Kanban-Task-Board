@@ -4,7 +4,13 @@ import { COLUMN_LABELS } from "@/features/kanban/constants";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { TaskCommentsPanel } from "@/features/kanban/components/TaskCommentsPanel";
+import { AssigneeTagPickerInput } from "@/features/kanban/components/AssigneeTagPickerInput";
+import { useUpdateTask } from "@/features/kanban/hooks/useUpdateTask";
+import { useAssigneeTags } from "@/features/kanban/hooks/useAssigneeTags";
+import { ensureAssigneeTag } from "@/features/kanban/api/assigneeTags";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const priorityLabel: Record<Task["priority"], string> = {
   low: "Low",
@@ -26,6 +32,84 @@ type TaskDetailsModalProps = {
 };
 
 export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsModalProps) {
+  const update = useUpdateTask(userId);
+  const assigneeTags = useAssigneeTags(userId, open);
+
+  const presetAssignees = ["Bob", "Aaron", "Nick"] as const;
+
+  const currentTagName = useMemo(() => {
+    if (!task?.assignee_tag_id) return "";
+    const t = assigneeTags.data?.find((x) => x.id === task.assignee_tag_id);
+    return t?.name ?? "";
+  }, [assigneeTags.data, task?.assignee_tag_id]);
+
+  const [assigneeRaw, setAssigneeRaw] = useState("");
+  const [banner, setBanner] = useState<string | null>(null);
+  const [ensuringAssignee, setEnsuringAssignee] = useState(false);
+  const lastCommittedRawRef = useRef<string>("");
+
+  useEffect(() => {
+    if (!open) return;
+    const canonical = currentTagName ? `@${currentTagName}` : "";
+    setAssigneeRaw(canonical);
+    lastCommittedRawRef.current = canonical;
+    setBanner(null);
+    setEnsuringAssignee(false);
+  }, [open, task?.id, currentTagName]);
+
+  const saving = update.isPending || ensuringAssignee;
+
+  function normalizeRawToTagName(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const withoutAt = trimmed.startsWith("@") ? trimmed.slice(1).trim() : trimmed;
+    return withoutAt || null;
+  }
+
+  const nextCanonicalAssignee = useMemo(() => {
+    const nextTagName = normalizeRawToTagName(assigneeRaw);
+    return nextTagName ? `@${nextTagName}` : "";
+  }, [assigneeRaw]);
+
+  const isDirty = nextCanonicalAssignee !== lastCommittedRawRef.current;
+
+  async function persistAssignee(nextRaw: string) {
+    if (!task) return;
+    setBanner(null);
+
+    const nextTagName = normalizeRawToTagName(nextRaw);
+    const isEmpty = nextTagName == null;
+    const canonical = isEmpty ? "" : `@${nextTagName}`;
+
+    // No-op (prevents save-on-blur loops).
+    if (canonical === lastCommittedRawRef.current) return;
+
+    setEnsuringAssignee(!isEmpty);
+    try {
+      const tag = isEmpty ? null : await ensureAssigneeTag(nextRaw);
+      const assignee_tag_id = tag?.id ?? null;
+
+      update.mutate(
+        { taskId: task.id, updates: { assignee_tag_id } },
+        {
+          onError: (err) => {
+            const message = err instanceof Error ? err.message : "Couldn’t update assignee.";
+            setBanner(message);
+          },
+          onSuccess: () => {
+            lastCommittedRawRef.current = canonical;
+            setAssigneeRaw(canonical);
+          },
+        }
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Couldn’t update assignee.";
+      setBanner(message);
+    } finally {
+      setEnsuringAssignee(false);
+    }
+  }
+
   if (!task) return null;
 
   const due = task.due_date ? new Date(task.due_date) : null;
@@ -71,7 +155,40 @@ export function TaskDetailsModal({ open, task, userId, onClose }: TaskDetailsMod
           </div>
         </section>
 
+        <section className="space-y-3">
+          <h4 className="font-display text-sm font-semibold tracking-tight">Assign Task</h4>
+
+          {banner ? (
+            <p className="text-sm text-danger" role="alert">
+              {banner}
+            </p>
+          ) : null}
+
+          <AssigneeTagPickerInput
+            value={assigneeRaw}
+            onChange={(next) => {
+              setAssigneeRaw(next);
+              setBanner(null);
+            }}
+            disabled={saving}
+            presets={presetAssignees}
+            tags={assigneeTags.data ?? []}
+            placeholder="e.g. @Bob"
+          />
+        </section>
+
         <TaskCommentsPanel taskId={task.id} userId={userId} enabled={open} />
+
+        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || !isDirty}
+            onClick={() => void persistAssignee(assigneeRaw)}
+          >
+            {saving ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

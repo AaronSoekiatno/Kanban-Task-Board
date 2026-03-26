@@ -18,9 +18,10 @@ export type CreateTaskPayload = {
   priority?: TaskPriority;
   due_date?: string | null;
   status?: TaskStatus;
+  assignee_tag_id?: string | null;
 };
 
 /** Partial update for editable columns (RLS + API still scope by current user) */
 export type UpdateTaskPayload = Partial<
-  Pick<Task, "title" | "description" | "status" | "priority" | "due_date">
+  Pick<Task, "title" | "description" | "status" | "priority" | "due_date" | "assignee_tag_id">
 >;
